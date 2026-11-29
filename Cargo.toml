@@ -1,0 +1,25 @@
+[package]
+name = "watch"
+version = "2.0.0"
+edition = "2021"
+rust-version = "1.80"
+description = "Folder media player with true resume, supervising VLC over its local HTTP interface"
+publish = false
+
+[[bin]]
+name = "watch"
+path = "src/main.rs"
+
+# No dependencies, by design: a single self-contained binary that starts in
+# single-digit milliseconds and has nothing to download, resolve or audit.
+[dependencies]
+
+[profile.release]
+opt-level = 3          # throughput matters more than the last few KB
+lto = "fat"            # whole-program codegen: cross-module inlining, dead code gone
+codegen-units = 1      # one unit -> best inlining and the smallest .text
+panic = "abort"        # no unwinding tables or landing pads
+strip = "symbols"      # no symbol table, no debug info in the binary
+debug = false
+incremental = false
+overflow-checks = false
