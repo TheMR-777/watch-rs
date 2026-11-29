@@ -78,7 +78,10 @@ impl Read {
                 format!("player is {}", snap.state)
             }
         } else if !plausible {
-            format!("implausible clock ({:.1}s of {:.1}s)", snap.time, snap.length)
+            format!(
+                "implausible clock ({:.1}s of {:.1}s)",
+                snap.time, snap.length
+            )
         } else {
             String::new()
         };
@@ -115,7 +118,11 @@ pub struct Session {
 impl Session {
     pub fn new(items: &[Item], state: &State, index: usize, position: f64) -> Session {
         let name = items.get(index).map(|i| i.name.clone()).unwrap_or_default();
-        let length = if state.file.as_deref() == Some(name.as_str()) { state.length } else { 0.0 };
+        let length = if state.file.as_deref() == Some(name.as_str()) {
+            state.length
+        } else {
+            0.0
+        };
         Session {
             current_index: index,
             launch_position: position,
@@ -123,7 +130,11 @@ impl Session {
             allow_backward: false,
             prev_trusted_at: -1.0,
             rejected: 0,
-            accepted: Accepted { name, position, length },
+            accepted: Accepted {
+                name,
+                position,
+                length,
+            },
         }
     }
 
@@ -143,7 +154,9 @@ impl Session {
 
         if !same_item {
             // The tracked item is done: bank it from its own last snapshot.
-            if self.accepted.length > 0.0 && cfg.completed(self.accepted.position, self.accepted.length) {
+            if self.accepted.length > 0.0
+                && cfg.completed(self.accepted.position, self.accepted.length)
+            {
                 if state.add_watched(&self.accepted.name) {
                     log.info(&format!("watched: {}", self.accepted.name));
                 }
@@ -176,8 +189,14 @@ impl Session {
             self.seek_confirmed = true;
         } else {
             self.prev_trusted_at = read.time;
-            if read.time < MIN_PLAUSIBLE_REWIND && self.accepted.position > 30.0 && !self.allow_backward {
-                let msg = format!("ignoring jump to {:.1}s from {:.0}s", read.time, self.accepted.position);
+            if read.time < MIN_PLAUSIBLE_REWIND
+                && self.accepted.position > 30.0
+                && !self.allow_backward
+            {
+                let msg = format!(
+                    "ignoring jump to {:.1}s from {:.0}s",
+                    read.time, self.accepted.position
+                );
                 self.reject(log, &msg);
                 return false;
             }
@@ -215,15 +234,36 @@ pub fn sync(
     let playing = snap.state == "playing";
     if !read.trusted {
         session.reject_untrusted(log, &read.reason);
-        return Poll { index: read.index, trusted: false, playing };
+        return Poll {
+            index: read.index,
+            trusted: false,
+            playing,
+        };
     }
     session.update(&read, state, cfg, log);
-    Poll { index: read.index, trusted: true, playing }
+    Poll {
+        index: read.index,
+        trusted: true,
+        playing,
+    }
 }
 
 /// One HUD line: position, percentage, filled bar, player state.
-pub fn hud_line(index: usize, count: usize, pretty: &str, position: f64, length: f64, state: &str, hold: bool, saved_ago: u64) -> String {
-    let pct = if length > 0.0 { (100.0 * position / length).floor() as i64 } else { 0 };
+pub fn hud_line(
+    index: usize,
+    count: usize,
+    pretty: &str,
+    position: f64,
+    length: f64,
+    state: &str,
+    hold: bool,
+    saved_ago: u64,
+) -> String {
+    let pct = if length > 0.0 {
+        (100.0 * position / length).floor() as i64
+    } else {
+        0
+    };
     let pct = pct.clamp(0, 100);
     const WIDTH: usize = 24;
     let filled = ((WIDTH as f64 * pct as f64 / 100.0).round() as usize).min(WIDTH);
@@ -235,7 +275,11 @@ pub fn hud_line(index: usize, count: usize, pretty: &str, position: f64, length:
         bar.push('-');
     }
     let st = if state.is_empty() { "..." } else { state };
-    let st = if hold { format!("{st} hold") } else { st.to_string() };
+    let st = if hold {
+        format!("{st} hold")
+    } else {
+        st.to_string()
+    };
     let mut line = String::with_capacity(160);
     let _ = write!(
         line,
@@ -265,7 +309,14 @@ mod tests {
         log: Log,
     }
 
-    fn fx(names: &[&str], file: Option<&str>, position: f64, length: f64, volume: Option<i64>, launch: f64) -> Fx {
+    fn fx(
+        names: &[&str],
+        file: Option<&str>,
+        position: f64,
+        length: f64,
+        volume: Option<i64>,
+        launch: f64,
+    ) -> Fx {
         let items: Vec<Item> = names.iter().map(|n| Item::stub(n)).collect();
         let mut state = State::default();
         state.set_point(file.unwrap_or(""), position, length, volume);
@@ -273,10 +324,22 @@ mod tests {
             state.file = None;
         }
         let session = Session::new(&items, &state, 0, launch);
-        Fx { items, state, session, cfg: Config::default(), log: Log::disabled() }
+        Fx {
+            items,
+            state,
+            session,
+            cfg: Config::default(),
+            log: Log::disabled(),
+        }
     }
 
-    fn snap(state: &str, time: f64, length: f64, file: Option<&str>, volume: Option<i64>) -> StatusSnapshot {
+    fn snap(
+        state: &str,
+        time: f64,
+        length: f64,
+        file: Option<&str>,
+        volume: Option<i64>,
+    ) -> StatusSnapshot {
         StatusSnapshot {
             state: state.to_string(),
             time,
@@ -288,7 +351,15 @@ mod tests {
 
     impl Fx {
         fn sync(&mut self, s: StatusSnapshot, fallback: usize) -> Poll {
-            super::sync(&mut self.session, &self.items, &mut self.state, &self.cfg, &s, fallback, &self.log)
+            super::sync(
+                &mut self.session,
+                &self.items,
+                &mut self.state,
+                &self.cfg,
+                &s,
+                fallback,
+                &self.log,
+            )
         }
     }
 
@@ -366,7 +437,9 @@ mod tests {
     fn follows_the_playlist_to_the_next_item() {
         let mut f = fx(&ITEMS, Some(ITEMS[0]), 100.0, 2619.0, None, 0.0);
         f.sync(snap("playing", 40.0, 2619.0, Some(ITEMS[0]), None), 0);
-        let idx = f.sync(snap("playing", 0.0, 2617.0, Some(ITEMS[1]), None), 0).index;
+        let idx = f
+            .sync(snap("playing", 0.0, 2617.0, Some(ITEMS[1]), None), 0)
+            .index;
         assert_eq!(idx, 1);
         assert_eq!(f.state.file.as_deref(), Some(ITEMS[1]));
         assert_eq!(f.state.position, 0.0);
@@ -415,11 +488,19 @@ mod tests {
     fn trust_gate_table() {
         let items: Vec<Item> = ITEMS.iter().map(|n| Item::stub(n)).collect();
         let cases = [
-            (snap("playing", 42.0, 3600.0, Some(ITEMS[0]), None), true, 0usize),
+            (
+                snap("playing", 42.0, 3600.0, Some(ITEMS[0]), None),
+                true,
+                0usize,
+            ),
             (snap("paused", 100.0, 3600.0, Some(ITEMS[0]), None), true, 0),
             (snap("stopped", 0.0, 0.0, None, None), false, 0),
             (snap("playing", 0.0, 0.0, Some(ITEMS[0]), None), false, 0),
-            (snap("playing", 9000.0, 3600.0, Some(ITEMS[0]), None), false, 0),
+            (
+                snap("playing", 9000.0, 3600.0, Some(ITEMS[0]), None),
+                false,
+                0,
+            ),
             (snap("playing", 42.0, 3600.0, None, None), false, 0),
             (snap("playing", 0.0, 2619.0, Some(ITEMS[0]), None), true, 0),
             (snap("playing", 5.0, 100.0, Some(ITEMS[1]), None), true, 1),

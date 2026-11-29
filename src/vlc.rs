@@ -119,19 +119,31 @@ impl Vlc {
                     }
                 }
                 Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
-                Err(e) if e.kind() == io::ErrorKind::WouldBlock || e.kind() == io::ErrorKind::TimedOut => break,
+                Err(e)
+                    if e.kind() == io::ErrorKind::WouldBlock
+                        || e.kind() == io::ErrorKind::TimedOut =>
+                {
+                    break
+                }
                 Err(e) => return Err(e),
             }
         }
 
-        let he = header_end.ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "no HTTP headers"))?;
+        let he = header_end
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "no HTTP headers"))?;
         let head = &self.buf[..he];
         if !head.starts_with(b"HTTP/1.") {
-            return Err(io::Error::new(io::ErrorKind::InvalidData, "not an HTTP response"));
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "not an HTTP response",
+            ));
         }
         if head.get(9..12) != Some(b"200") {
             let line = String::from_utf8_lossy(head.split(|b| *b == b'\r').next().unwrap_or(b""));
-            return Err(io::Error::new(io::ErrorKind::PermissionDenied, line.trim().to_string()));
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                line.trim().to_string(),
+            ));
         }
 
         if contains_ignore_case(head, b"transfer-encoding: chunked") {
@@ -171,13 +183,29 @@ pub fn find_vlc(cfg: &Config) -> Option<PathBuf> {
     }
     let mut candidates: Vec<PathBuf> = Vec::with_capacity(8);
     if let Some(v) = std::env::var_os("ProgramFiles") {
-        candidates.push(PathBuf::from(v).join("VideoLAN").join("VLC").join("vlc.exe"));
+        candidates.push(
+            PathBuf::from(v)
+                .join("VideoLAN")
+                .join("VLC")
+                .join("vlc.exe"),
+        );
     }
     if let Some(v) = std::env::var_os("ProgramFiles(x86)") {
-        candidates.push(PathBuf::from(v).join("VideoLAN").join("VLC").join("vlc.exe"));
+        candidates.push(
+            PathBuf::from(v)
+                .join("VideoLAN")
+                .join("VLC")
+                .join("vlc.exe"),
+        );
     }
     if let Some(v) = std::env::var_os("LOCALAPPDATA") {
-        candidates.push(PathBuf::from(v).join("Programs").join("VideoLAN").join("VLC").join("vlc.exe"));
+        candidates.push(
+            PathBuf::from(v)
+                .join("Programs")
+                .join("VideoLAN")
+                .join("VLC")
+                .join("vlc.exe"),
+        );
     }
     for dir in win::vlc_install_dirs() {
         candidates.push(PathBuf::from(dir).join("vlc.exe"));
@@ -198,7 +226,15 @@ fn from_path_env() -> Option<PathBuf> {
 
 /// Launch VLC with the remaining playlist queued, exactly as before, plus the
 /// local status port and the resume seek for the first item.
-pub fn spawn(items: &[Item], start_index: usize, start_position: f64, cfg: &Config, port: u16, password: &str, vlc_path: &PathBuf) -> io::Result<Child> {
+pub fn spawn(
+    items: &[Item],
+    start_index: usize,
+    start_position: f64,
+    cfg: &Config,
+    port: u16,
+    password: &str,
+    vlc_path: &PathBuf,
+) -> io::Result<Child> {
     let mut cmd = Command::new(vlc_path);
     cmd.arg("--no-one-instance")
         .arg("--no-playlist-enqueue")
@@ -238,7 +274,9 @@ pub fn spawn(items: &[Item], start_index: usize, start_position: f64, cfg: &Conf
         }
     }
 
-    cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    cmd.stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
     cmd.spawn()
 }
 
@@ -253,7 +291,10 @@ fn parse_status(body: &str) -> StatusSnapshot {
     }
     snap.time = j.get("time").and_then(Json::as_f64).unwrap_or(0.0);
     snap.length = j.get("length").and_then(Json::as_f64).unwrap_or(0.0);
-    snap.volume = j.get("volume").and_then(Json::as_i64).filter(|v| (0..=512).contains(v));
+    snap.volume = j
+        .get("volume")
+        .and_then(Json::as_i64)
+        .filter(|v| (0..=512).contains(v));
     snap.filename = j
         .get("information")
         .and_then(|v| v.get("category"))
@@ -275,7 +316,9 @@ fn contains_ignore_case(haystack: &[u8], needle: &[u8]) -> bool {
     if haystack.len() < needle.len() {
         return false;
     }
-    haystack.windows(needle.len()).any(|w| w.eq_ignore_ascii_case(needle))
+    haystack
+        .windows(needle.len())
+        .any(|w| w.eq_ignore_ascii_case(needle))
 }
 
 fn parse_content_length(head: &[u8]) -> Option<usize> {
@@ -330,7 +373,13 @@ fn push_url_encoded(out: &mut String, value: &str) {
 mod tests {
     use super::*;
 
-    fn status(state: &str, time: f64, length: f64, file: Option<&str>, volume: Option<i64>) -> String {
+    fn status(
+        state: &str,
+        time: f64,
+        length: f64,
+        file: Option<&str>,
+        volume: Option<i64>,
+    ) -> String {
         let mut s = String::from("{\"state\":\"");
         s.push_str(state);
         s.push_str("\",\"time\":");
@@ -355,7 +404,13 @@ mod tests {
 
     #[test]
     fn reads_the_fields_we_need() {
-        let snap = parse_status(&status("playing", 42.0, 3600.0, Some("Show.S01E04.mkv"), Some(384)));
+        let snap = parse_status(&status(
+            "playing",
+            42.0,
+            3600.0,
+            Some("Show.S01E04.mkv"),
+            Some(384),
+        ));
         assert_eq!(snap.state, "playing");
         assert_eq!(snap.time, 42.0);
         assert_eq!(snap.length, 3600.0);
@@ -379,15 +434,30 @@ mod tests {
 
     #[test]
     fn volume_outside_the_scale_is_dropped() {
-        assert_eq!(parse_status(&status("playing", 0.0, 100.0, None, Some(9999))).volume, None);
-        assert_eq!(parse_status(&status("playing", 0.0, 100.0, None, Some(0))).volume, Some(0));
+        assert_eq!(
+            parse_status(&status("playing", 0.0, 100.0, None, Some(9999))).volume,
+            None
+        );
+        assert_eq!(
+            parse_status(&status("playing", 0.0, 100.0, None, Some(0))).volume,
+            Some(0)
+        );
     }
 
     #[test]
     fn windows_paths_survive_the_round_trip() {
-        let snap = parse_status(&status("playing", 1.0, 2.0, Some(r"D:\Shows\S01\E01.mkv"), None));
+        let snap = parse_status(&status(
+            "playing",
+            1.0,
+            2.0,
+            Some(r"D:\Shows\S01\E01.mkv"),
+            None,
+        ));
         assert_eq!(snap.filename.as_deref(), Some(r"D:\Shows\S01\E01.mkv"));
-        assert_eq!(crate::util::basename(snap.filename.as_deref().unwrap()), "E01.mkv");
+        assert_eq!(
+            crate::util::basename(snap.filename.as_deref().unwrap()),
+            "E01.mkv"
+        );
     }
 
     #[test]

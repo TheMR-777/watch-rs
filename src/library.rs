@@ -35,7 +35,15 @@ pub struct Item {
 }
 
 impl Item {
-    fn new(root: &Path, path: PathBuf, name: String, length: u64, modified: SystemTime, created: SystemTime, order_key: u32) -> Item {
+    fn new(
+        root: &Path,
+        path: PathBuf,
+        name: String,
+        length: u64,
+        modified: SystemTime,
+        created: SystemTime,
+        order_key: u32,
+    ) -> Item {
         let rel = match path.strip_prefix(root) {
             Ok(r) if r.as_os_str().is_empty() => name.clone(),
             Ok(r) => r.to_string_lossy().into_owned(),
@@ -44,7 +52,17 @@ impl Item {
         let mut wide: Vec<u16> = rel.encode_utf16().collect();
         wide.push(0);
         let pretty = util::pretty_name(&name);
-        Item { path, name, rel, length, modified, created, order_key, pretty, wide }
+        Item {
+            path,
+            name,
+            rel,
+            length,
+            modified,
+            created,
+            order_key,
+            pretty,
+            wide,
+        }
     }
 
     pub fn is(&self, other: &str) -> bool {
@@ -106,10 +124,19 @@ fn excluded(name: &str, cfg: &Config) -> bool {
     if name.len() >= 6 && b[..6].eq_ignore_ascii_case(b"watch.") {
         return true;
     }
-    cfg.ignore_patterns.iter().any(|p| !p.is_empty() && util::glob_match(p, name))
+    cfg.ignore_patterns
+        .iter()
+        .any(|p| !p.is_empty() && util::glob_match(p, name))
 }
 
-fn walk(dir: &Path, root: &Path, cfg: &Config, out: &mut Vec<Item>, order: &[(String, u32)], depth: usize) {
+fn walk(
+    dir: &Path,
+    root: &Path,
+    cfg: &Config,
+    out: &mut Vec<Item>,
+    order: &[(String, u32)],
+    depth: usize,
+) {
     if depth > MAX_DEPTH {
         return;
     }
@@ -174,7 +201,9 @@ pub fn scan(root: &Path, cfg: &Config) -> Vec<Item> {
         "modified" => items.sort_by(|a, b| a.modified.cmp(&b.modified).then_with(|| natural(a, b))),
         "created" => items.sort_by(|a, b| a.created.cmp(&b.created).then_with(|| natural(a, b))),
         "size" => items.sort_by(|a, b| a.length.cmp(&b.length).then_with(|| natural(a, b))),
-        "orderfile" => items.sort_by(|a, b| a.order_key.cmp(&b.order_key).then_with(|| natural(a, b))),
+        "orderfile" => {
+            items.sort_by(|a, b| a.order_key.cmp(&b.order_key).then_with(|| natural(a, b)))
+        }
         _ => items.sort_by(natural),
     }
     items
@@ -215,7 +244,10 @@ pub fn bind_read(items: &[Item], reported: &str, current: usize) -> Option<usize
                 return Some(current);
             }
         }
-        if let Some(i) = items.iter().position(|it| same_path(&it.path.to_string_lossy(), reported)) {
+        if let Some(i) = items
+            .iter()
+            .position(|it| same_path(&it.path.to_string_lossy(), reported))
+        {
             return Some(i);
         }
     }
@@ -245,14 +277,18 @@ pub fn find_index(items: &[Item], query: &str) -> Result<Option<usize>, String> 
     let needle = q.to_ascii_lowercase();
     let mut hits: Vec<usize> = Vec::new();
     for (i, it) in items.iter().enumerate() {
-        if it.name.to_ascii_lowercase().contains(&needle) || it.pretty.to_ascii_lowercase().contains(&needle) {
+        if it.name.to_ascii_lowercase().contains(&needle)
+            || it.pretty.to_ascii_lowercase().contains(&needle)
+        {
             hits.push(i);
         }
     }
     match hits.len() {
         0 => Ok(None),
         1 => Ok(Some(hits[0])),
-        n => Err(format!("From '{query}' matched {n} files. Be more specific.")),
+        n => Err(format!(
+            "From '{query}' matched {n} files. Be more specific."
+        )),
     }
 }
 
@@ -268,7 +304,9 @@ pub fn find_saved(items: &[Item], name: &str) -> Option<usize> {
     }
     let mut hit = None;
     for (i, it) in items.iter().enumerate() {
-        if it.name.to_ascii_lowercase().contains(&needle) || it.pretty.to_ascii_lowercase() == needle {
+        if it.name.to_ascii_lowercase().contains(&needle)
+            || it.pretty.to_ascii_lowercase() == needle
+        {
             if hit.is_some() {
                 return None;
             }
@@ -323,18 +361,29 @@ mod tests {
         let names: Vec<&str> = items.iter().map(|i| i.name.as_str()).collect();
         assert_eq!(
             names,
-            vec!["Show.S01E01.mkv", "Show.S01E02.mkv", "Show.S01E03.mkv", "Show.S01E10.mkv"]
+            vec![
+                "Show.S01E01.mkv",
+                "Show.S01E02.mkv",
+                "Show.S01E03.mkv",
+                "Show.S01E10.mkv"
+            ]
         );
         assert_eq!(items[0].pretty, "S01E01");
 
-        let lax = Config { ignore_patterns: vec![], ..Config::default() };
+        let lax = Config {
+            ignore_patterns: vec![],
+            ..Config::default()
+        };
         assert_eq!(scan(&dir, &lax).len(), 6);
         std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]
     fn lookups() {
-        let dir = fixture("find", &["Show.S01E01.mkv", "Show.S01E02.mkv", "Show.S01E10.mkv"]);
+        let dir = fixture(
+            "find",
+            &["Show.S01E01.mkv", "Show.S01E02.mkv", "Show.S01E10.mkv"],
+        );
         let items = scan(&dir, &Config::default());
         assert_eq!(find_index(&items, "2").unwrap(), Some(1));
         assert_eq!(find_index(&items, "S01E10").unwrap(), Some(2));
@@ -364,7 +413,10 @@ mod tests {
         fs::create_dir_all(dir.join("Season 2")).unwrap();
         fs::write(dir.join("Season 1/E01.mkv"), b"x").unwrap();
         fs::write(dir.join("Season 2/E01.mkv"), b"x").unwrap();
-        let cfg = Config { recursive: true, ..Config::default() };
+        let cfg = Config {
+            recursive: true,
+            ..Config::default()
+        };
         let items = scan(&dir, &cfg);
         assert_eq!(items.len(), 2);
         let second = items[1].path.to_string_lossy().into_owned();
@@ -373,7 +425,11 @@ mod tests {
         assert_eq!(bind_read(&items, "E01.mkv", 1), Some(1));
         assert_eq!(bind_read(&items, "nothing.mkv", 0), None);
         // Highlighted paths may use either separator and any case.
-        let mixed = items[0].path.to_string_lossy().replace('\\', "/").to_uppercase();
+        let mixed = items[0]
+            .path
+            .to_string_lossy()
+            .replace('\\', "/")
+            .to_uppercase();
         assert_eq!(bind_read(&items, &mixed, 1), Some(0));
         std::fs::remove_dir_all(&dir).ok();
     }

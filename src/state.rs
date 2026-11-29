@@ -49,8 +49,16 @@ impl State {
                 state.file = Some(v);
             }
         }
-        state.position = j.get("positionSeconds").and_then(Json::as_f64).unwrap_or(0.0).max(0.0);
-        state.length = j.get("lengthSeconds").and_then(Json::as_f64).unwrap_or(0.0).max(0.0);
+        state.position = j
+            .get("positionSeconds")
+            .and_then(Json::as_f64)
+            .unwrap_or(0.0)
+            .max(0.0);
+        state.length = j
+            .get("lengthSeconds")
+            .and_then(Json::as_f64)
+            .unwrap_or(0.0)
+            .max(0.0);
         state.volume = j.get("volume").and_then(Json::as_i64);
         state.watched = j
             .get("watched")
@@ -111,7 +119,11 @@ impl State {
             }
             None => s.push_str("  \"file\": null,\n"),
         }
-        let _ = writeln!(s, "  \"positionSeconds\": {},", util::fmt_num(self.position));
+        let _ = writeln!(
+            s,
+            "  \"positionSeconds\": {},",
+            util::fmt_num(self.position)
+        );
         let _ = writeln!(s, "  \"lengthSeconds\": {},", util::fmt_num(self.length));
         match self.volume {
             Some(v) => {
@@ -132,7 +144,11 @@ impl State {
             }
             s.push_str("  ],\n");
         }
-        let _ = writeln!(s, "  \"updatedAt\": \"{}\",", self.updated_at.as_deref().unwrap_or(""));
+        let _ = writeln!(
+            s,
+            "  \"updatedAt\": \"{}\",",
+            self.updated_at.as_deref().unwrap_or("")
+        );
         let _ = writeln!(s, "  \"sessionId\": \"{}\",", util::json_escape(session_id));
         let _ = writeln!(s, "  \"pid\": {}", self.pid.unwrap_or(0));
         s.push_str("}\n");
@@ -155,11 +171,17 @@ impl State {
         };
         if let Err(e) = write() {
             let _ = fs::remove_file(&tmp);
-            return Err(format!("progress could not be saved to {}: {e}", target.display()));
+            return Err(format!(
+                "progress could not be saved to {}: {e}",
+                target.display()
+            ));
         }
         if let Err(e) = fs::rename(&tmp, &target) {
             let _ = fs::remove_file(&tmp);
-            return Err(format!("progress could not be saved to {}: {e}", target.display()));
+            return Err(format!(
+                "progress could not be saved to {}: {e}",
+                target.display()
+            ));
         }
         Ok(())
     }
@@ -197,7 +219,11 @@ mod tests {
         assert_eq!(loaded.session_id.as_deref(), Some("session-xyz"));
         assert_eq!(loaded.pid, Some(std::process::id()));
 
-        let leftovers = std::fs::read_dir(&dir).unwrap().flatten().filter(|e| e.file_name().to_string_lossy().ends_with(".tmp")).count();
+        let leftovers = std::fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .filter(|e| e.file_name().to_string_lossy().ends_with(".tmp"))
+            .count();
         assert_eq!(leftovers, 0);
         std::fs::remove_dir_all(&dir).ok();
     }

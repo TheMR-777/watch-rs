@@ -168,7 +168,10 @@ fn find_episode(s: &str) -> Option<u32> {
 }
 
 fn is_separator(b: u8) -> bool {
-    matches!(b, b'.' | b'_' | b'-' | b' ' | b'\t' | b'\r' | b'\n' | 0x0b | 0x0c)
+    matches!(
+        b,
+        b'.' | b'_' | b'-' | b' ' | b'\t' | b'\r' | b'\n' | 0x0b | 0x0c
+    )
 }
 
 /// Case-insensitive PowerShell `-like` glob: `*`, `?`, `[abc]`, `[a-z]`, `[!x]`.
@@ -391,7 +394,10 @@ mod tests {
         assert_eq!(pretty_name("Show.Episode.03.mkv"), "Episode 3");
         assert_eq!(pretty_name("Show.E03.mkv"), "Episode 3");
         let long = "A".repeat(60);
-        assert_eq!(pretty_name(&format!("{long}.mkv")), format!("{}...", "A".repeat(53)));
+        assert_eq!(
+            pretty_name(&format!("{long}.mkv")),
+            format!("{}...", "A".repeat(53))
+        );
     }
 
     #[test]
@@ -430,7 +436,10 @@ mod tests {
         assert_eq!(iso_to_secs(&iso), Some(t));
         assert_eq!(iso_to_secs("2023-11-14T22:13:20.1234567Z"), Some(t));
         assert_eq!(iso_to_secs("garbage"), None);
-        assert_eq!(iso_to_secs(&now_iso()).map(|v| (v - secs_now()).abs() < 5), Some(true));
+        assert_eq!(
+            iso_to_secs(&now_iso()).map(|v| (v - secs_now()).abs() < 5),
+            Some(true)
+        );
     }
 
     #[test]

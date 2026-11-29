@@ -21,7 +21,10 @@ static EMPTY: &[Json] = &[];
 
 impl Json {
     pub fn parse(input: &str) -> Option<Json> {
-        let mut p = Parser { b: input.as_bytes(), i: 0 };
+        let mut p = Parser {
+            b: input.as_bytes(),
+            i: 0,
+        };
         p.ws();
         p.value(0)
     }
@@ -129,7 +132,10 @@ impl<'a> Parser<'a> {
     fn number(&mut self) -> Option<Json> {
         let start = self.i;
         while self.i < self.b.len()
-            && matches!(self.b[self.i], b'0'..=b'9' | b'-' | b'+' | b'.' | b'e' | b'E')
+            && matches!(
+                self.b[self.i],
+                b'0'..=b'9' | b'-' | b'+' | b'.' | b'e' | b'E'
+            )
         {
             self.i += 1;
         }
@@ -137,7 +143,11 @@ impl<'a> Parser<'a> {
             return None;
         }
         // SAFETY-free: the scanned window is pure ASCII by construction.
-        std::str::from_utf8(&self.b[start..self.i]).ok()?.parse::<f64>().ok().map(Json::Num)
+        std::str::from_utf8(&self.b[start..self.i])
+            .ok()?
+            .parse::<f64>()
+            .ok()
+            .map(Json::Num)
     }
 
     fn string(&mut self) -> Option<String> {
@@ -302,7 +312,8 @@ mod tests {
 
     #[test]
     fn tolerates_numeric_strings_and_escapes() {
-        let j = Json::parse(r#"{"time":"123","s":"a\"b\/c\u00e9\ud83d\ude00","b":true,"n":null}"#).unwrap();
+        let j = Json::parse(r#"{"time":"123","s":"a\"b\/c\u00e9\ud83d\ude00","b":true,"n":null}"#)
+            .unwrap();
         assert_eq!(j.get("time").unwrap().as_f64(), Some(123.0));
         assert_eq!(j.get("s").unwrap().as_str(), Some("a\"b/cé😀"));
         assert_eq!(j.get("b").unwrap().as_bool(), Some(true));
@@ -320,7 +331,8 @@ mod tests {
 
     #[test]
     fn arrays_of_objects() {
-        let j = Json::parse(r#"{"skipRanges":[{"start":"*","end":0},{"start":-45,"end":"*"}]}"#).unwrap();
+        let j = Json::parse(r#"{"skipRanges":[{"start":"*","end":0},{"start":-45,"end":"*"}]}"#)
+            .unwrap();
         let ranges = j.get("skipRanges").unwrap().as_array();
         assert_eq!(ranges.len(), 2);
         assert_eq!(ranges[1].get("start").unwrap().as_f64(), Some(-45.0));

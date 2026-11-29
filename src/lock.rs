@@ -35,9 +35,15 @@ pub fn read(root: &Path) -> Option<LockInfo> {
     }
     Some(LockInfo {
         pid: pid as u32,
-        process_started_at: j.get("processStartedAt").and_then(Json::as_text).unwrap_or_default(),
+        process_started_at: j
+            .get("processStartedAt")
+            .and_then(Json::as_text)
+            .unwrap_or_default(),
         session: j.get("session").and_then(Json::as_text).unwrap_or_default(),
-        acquired_at: j.get("acquiredAt").and_then(Json::as_text).unwrap_or_default(),
+        acquired_at: j
+            .get("acquiredAt")
+            .and_then(Json::as_text)
+            .unwrap_or_default(),
     })
 }
 
@@ -74,7 +80,9 @@ impl Lock {
         }
 
         let pid = std::process::id();
-        let started = win::process_created_secs(pid).map(util::iso_from_secs).unwrap_or_default();
+        let started = win::process_created_secs(pid)
+            .map(util::iso_from_secs)
+            .unwrap_or_default();
         let payload = format!(
             "{{\n  \"pid\": {pid},\n  \"processStartedAt\": \"{}\",\n  \"session\": \"{}\",\n  \"acquiredAt\": \"{}\",\n  \"folder\": \"{}\"\n}}\n",
             util::json_escape(&started),
@@ -86,7 +94,12 @@ impl Lock {
         if let Err(e) = fs::write(&path, payload) {
             // Never block playback because a folder is read-only.
             log.error(&format!("lock could not be written: {e}"));
-            return Ok(Lock { path, pid, session: session.to_string(), active: false });
+            return Ok(Lock {
+                path,
+                pid,
+                session: session.to_string(),
+                active: false,
+            });
         }
 
         if let Some(check) = read(root) {
@@ -95,7 +108,12 @@ impl Lock {
             }
         }
         log.info("lock acquired");
-        Ok(Lock { path, pid, session: session.to_string(), active: true })
+        Ok(Lock {
+            path,
+            pid,
+            session: session.to_string(),
+            active: true,
+        })
     }
 
     pub fn release(&mut self) {
@@ -140,10 +158,14 @@ mod tests {
     fn refuses_when_a_live_process_holds_it() {
         let root = dir("lock");
         let me = std::process::id();
-        let started = win::process_created_secs(me).map(util::iso_from_secs).unwrap_or_default();
+        let started = win::process_created_secs(me)
+            .map(util::iso_from_secs)
+            .unwrap_or_default();
         fs::write(
             lock_path(&root),
-            format!("{{\"pid\":{me},\"processStartedAt\":\"{started}\",\"session\":\"someoneelse\"}}"),
+            format!(
+                "{{\"pid\":{me},\"processStartedAt\":\"{started}\",\"session\":\"someoneelse\"}}"
+            ),
         )
         .unwrap();
         let result = Lock::acquire(&root, "session-b", &Log::disabled());
@@ -156,7 +178,11 @@ mod tests {
     #[test]
     fn takes_over_a_lock_whose_holder_is_gone() {
         let root = dir("lock");
-        fs::write(lock_path(&root), "{\"pid\":4294967294,\"processStartedAt\":\"\",\"session\":\"dead\"}").unwrap();
+        fs::write(
+            lock_path(&root),
+            "{\"pid\":4294967294,\"processStartedAt\":\"\",\"session\":\"dead\"}",
+        )
+        .unwrap();
         assert!(Lock::acquire(&root, "session-c", &Log::disabled()).is_ok());
         std::fs::remove_dir_all(&root).ok();
     }
@@ -189,10 +215,18 @@ mod tests {
         let root = dir("lock");
         fs::write(
             lock_path(&root),
-            format!("{{\"pid\":{},\"processStartedAt\":\"\",\"session\":\"someoneelse\"}}", std::process::id()),
+            format!(
+                "{{\"pid\":{},\"processStartedAt\":\"\",\"session\":\"someoneelse\"}}",
+                std::process::id()
+            ),
         )
         .unwrap();
-        let mut lock = Lock { path: lock_path(&root), pid: std::process::id(), session: "mine".to_string(), active: true };
+        let mut lock = Lock {
+            path: lock_path(&root),
+            pid: std::process::id(),
+            session: "mine".to_string(),
+            active: true,
+        };
         lock.release();
         assert!(lock_path(&root).exists());
         std::fs::remove_dir_all(&root).ok();

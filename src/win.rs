@@ -39,16 +39,33 @@ extern "system" {
     fn GetStdHandle(which: u32) -> Handle;
     fn SetConsoleOutputCP(code: u32) -> Bool;
     fn SetConsoleCP(code: u32) -> Bool;
-    fn SetConsoleCtrlHandler(handler: Option<unsafe extern "system" fn(u32) -> Bool>, add: Bool) -> Bool;
+    fn SetConsoleCtrlHandler(
+        handler: Option<unsafe extern "system" fn(u32) -> Bool>,
+        add: Bool,
+    ) -> Bool;
     fn OpenProcess(access: u32, inherit: Bool, pid: u32) -> Handle;
-    fn GetProcessTimes(h: Handle, creation: *mut FileTime, exit: *mut FileTime, kernel: *mut FileTime, user: *mut FileTime) -> Bool;
+    fn GetProcessTimes(
+        h: Handle,
+        creation: *mut FileTime,
+        exit: *mut FileTime,
+        kernel: *mut FileTime,
+        user: *mut FileTime,
+    ) -> Bool;
     fn CloseHandle(h: Handle) -> Bool;
 }
 
 #[link(name = "advapi32")]
 extern "system" {
-    fn RegOpenKeyExW(key: Handle, sub: *const u16, options: u32, sam: u32, out: *mut Handle) -> i32;
-    fn RegQueryValueExW(key: Handle, name: *const u16, reserved: *mut u32, kind: *mut u32, data: *mut u8, len: *mut u32) -> i32;
+    fn RegOpenKeyExW(key: Handle, sub: *const u16, options: u32, sam: u32, out: *mut Handle)
+        -> i32;
+    fn RegQueryValueExW(
+        key: Handle,
+        name: *const u16,
+        reserved: *mut u32,
+        kind: *mut u32,
+        data: *mut u8,
+        len: *mut u32,
+    ) -> i32;
     fn RegCloseKey(key: Handle) -> i32;
 }
 
@@ -108,7 +125,10 @@ unsafe extern "system" fn ctrl_handler(kind: u32) -> Bool {
 
 /// UTF-8 console, ANSI sequences, Ctrl-C handled. Failure is never fatal.
 pub fn init_console() {
-    HEADLESS.store(std::env::var_os("WATCH_HEADLESS").is_some(), Atomic::Relaxed);
+    HEADLESS.store(
+        std::env::var_os("WATCH_HEADLESS").is_some(),
+        Atomic::Relaxed,
+    );
     let tty = !headless() && std::io::IsTerminal::is_terminal(&std::io::stdout());
     TTY.store(tty, Atomic::Relaxed);
     unsafe {
@@ -157,7 +177,12 @@ pub fn process_created_secs(pid: u32) -> Option<i64> {
 pub fn random_hex(len: usize) -> String {
     let mut bytes = vec![0u8; (len + 1) / 2];
     let ok = unsafe {
-        BCryptGenRandom(std::ptr::null_mut(), bytes.as_mut_ptr(), bytes.len() as u32, BCRYPT_USE_SYSTEM_PREFERRED_RNG) == 0
+        BCryptGenRandom(
+            std::ptr::null_mut(),
+            bytes.as_mut_ptr(),
+            bytes.len() as u32,
+            BCRYPT_USE_SYSTEM_PREFERRED_RNG,
+        ) == 0
     };
     if !ok {
         // Degenerate fallback: still unique enough for a per-session id.
@@ -190,7 +215,10 @@ pub fn random_password(len: usize) -> String {
     let mut out = String::with_capacity(len);
     for chunk in raw.as_bytes().chunks(2).take(len) {
         let hi = (chunk[0] as char).to_digit(16).unwrap_or(0) as usize;
-        let lo = chunk.get(1).and_then(|c| (*c as char).to_digit(16)).unwrap_or(0) as usize;
+        let lo = chunk
+            .get(1)
+            .and_then(|c| (*c as char).to_digit(16))
+            .unwrap_or(0) as usize;
         out.push(ALPHABET[(hi * 16 + lo) % ALPHABET.len()] as char);
     }
     out
@@ -199,7 +227,10 @@ pub fn random_password(len: usize) -> String {
 /// `InstallDir` from `HKLM\SOFTWARE\VideoLAN\VLC` (checked both views).
 pub fn vlc_install_dirs() -> Vec<String> {
     let mut out = Vec::new();
-    for sub in ["SOFTWARE\\VideoLAN\\VLC", "SOFTWARE\\WOW6432Node\\VideoLAN\\VLC"] {
+    for sub in [
+        "SOFTWARE\\VideoLAN\\VLC",
+        "SOFTWARE\\WOW6432Node\\VideoLAN\\VLC",
+    ] {
         if let Some(dir) = read_install_dir(sub) {
             out.push(dir);
         }
@@ -212,7 +243,14 @@ fn read_install_dir(sub: &str) -> Option<String> {
     let name_w = wide_z("InstallDir");
     let mut key: Handle = std::ptr::null_mut();
     unsafe {
-        if RegOpenKeyExW(HKEY_LOCAL_MACHINE as Handle, sub_w.as_ptr(), 0, KEY_READ, &mut key) != 0 {
+        if RegOpenKeyExW(
+            HKEY_LOCAL_MACHINE as Handle,
+            sub_w.as_ptr(),
+            0,
+            KEY_READ,
+            &mut key,
+        ) != 0
+        {
             return None;
         }
         let mut buf = [0u16; 1024];
@@ -248,8 +286,14 @@ mod tests {
     #[test]
     fn natural_ordering_matches_explorer() {
         let k = |s: &str| wide_z(s);
-        assert_eq!(natural_cmp(&k("Show.S01E02.mkv"), &k("Show.S01E10.mkv")), Ordering::Less);
-        assert_eq!(natural_cmp(&k("Show.S01E10.mkv"), &k("Show.S01E02.mkv")), Ordering::Greater);
+        assert_eq!(
+            natural_cmp(&k("Show.S01E02.mkv"), &k("Show.S01E10.mkv")),
+            Ordering::Less
+        );
+        assert_eq!(
+            natural_cmp(&k("Show.S01E10.mkv"), &k("Show.S01E02.mkv")),
+            Ordering::Greater
+        );
         assert_eq!(natural_cmp(&k("a.mkv"), &k("a.mkv")), Ordering::Equal);
     }
 

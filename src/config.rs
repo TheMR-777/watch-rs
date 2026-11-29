@@ -57,8 +57,14 @@ impl Default for Config {
             // A head slot that is off, and the last 45s declared as the ending.
             // One declaration drives both auto-skip and "this episode is over".
             skip_ranges: vec![
-                SkipSpec { start: Anchor::Star, end: Anchor::Secs(0.0) },
-                SkipSpec { start: Anchor::Secs(-45.0), end: Anchor::Star },
+                SkipSpec {
+                    start: Anchor::Star,
+                    end: Anchor::Secs(0.0),
+                },
+                SkipSpec {
+                    start: Anchor::Secs(-45.0),
+                    end: Anchor::Star,
+                },
             ],
             log: false,
         }
@@ -190,7 +196,11 @@ impl Config {
         if window > 0.0 && (length - position) <= window {
             return true;
         }
-        let ratio = if self.complete_ratio > 0.0 { self.complete_ratio } else { 0.97 };
+        let ratio = if self.complete_ratio > 0.0 {
+            self.complete_ratio
+        } else {
+            0.97
+        };
         (position / length) >= ratio
     }
 
@@ -225,14 +235,38 @@ impl Config {
         let _ = writeln!(s, "  \"recursive\": {},", self.recursive);
         let _ = writeln!(s, "  \"sort\": \"{}\",", util::json_escape(&self.sort));
         let _ = writeln!(s, "  \"fullscreen\": {},", self.fullscreen);
-        let _ = writeln!(s, "  \"resumeRewindSeconds\": {},", util::fmt_num(self.resume_rewind));
-        let _ = writeln!(s, "  \"completeRemainingSec\": {},", util::fmt_num(self.complete_remaining));
-        let _ = writeln!(s, "  \"completeRatio\": {},", util::fmt_num(self.complete_ratio));
-        let _ = writeln!(s, "  \"audioLanguage\": \"{}\",", util::json_escape(&self.audio_language));
-        let _ = writeln!(s, "  \"subtitleLanguage\": \"{}\",", util::json_escape(&self.subtitle_language));
+        let _ = writeln!(
+            s,
+            "  \"resumeRewindSeconds\": {},",
+            util::fmt_num(self.resume_rewind)
+        );
+        let _ = writeln!(
+            s,
+            "  \"completeRemainingSec\": {},",
+            util::fmt_num(self.complete_remaining)
+        );
+        let _ = writeln!(
+            s,
+            "  \"completeRatio\": {},",
+            util::fmt_num(self.complete_ratio)
+        );
+        let _ = writeln!(
+            s,
+            "  \"audioLanguage\": \"{}\",",
+            util::json_escape(&self.audio_language)
+        );
+        let _ = writeln!(
+            s,
+            "  \"subtitleLanguage\": \"{}\",",
+            util::json_escape(&self.subtitle_language)
+        );
         write_string_array(&mut s, "extraVlcArgs", &self.extra_vlc_args);
         write_string_array(&mut s, "ignorePatterns", &self.ignore_patterns);
-        let _ = writeln!(s, "  \"vlcPath\": \"{}\",", util::json_escape(&self.vlc_path));
+        let _ = writeln!(
+            s,
+            "  \"vlcPath\": \"{}\",",
+            util::json_escape(&self.vlc_path)
+        );
         s.push_str("  \"skipRanges\": [\n");
         for (i, spec) in self.skip_ranges.iter().enumerate() {
             s.push_str("    { \"start\": ");
@@ -257,7 +291,8 @@ impl Config {
         if path.exists() {
             return Ok(());
         }
-        fs::write(&path, self.to_json()).map_err(|e| format!("could not write {}: {e}", path.display()))
+        fs::write(&path, self.to_json())
+            .map_err(|e| format!("could not write {}: {e}", path.display()))
     }
 }
 
@@ -332,11 +367,23 @@ mod tests {
 
     #[test]
     fn tail_detection_rules() {
-        let mut cfg = Config { skip_ranges: vec![SkipSpec { start: Anchor::Star, end: Anchor::Secs(90.0) }], ..Config::default() };
+        let mut cfg = Config {
+            skip_ranges: vec![SkipSpec {
+                start: Anchor::Star,
+                end: Anchor::Secs(90.0),
+            }],
+            ..Config::default()
+        };
         assert_eq!(cfg.tail_trim_seconds(), 0.0);
-        cfg.skip_ranges = vec![SkipSpec { start: Anchor::Star, end: Anchor::Star }];
+        cfg.skip_ranges = vec![SkipSpec {
+            start: Anchor::Star,
+            end: Anchor::Star,
+        }];
         assert_eq!(cfg.tail_trim_seconds(), 0.0);
-        cfg.skip_ranges = vec![SkipSpec { start: Anchor::Secs(-90.0), end: Anchor::Star }];
+        cfg.skip_ranges = vec![SkipSpec {
+            start: Anchor::Secs(-90.0),
+            end: Anchor::Star,
+        }];
         cfg.complete_remaining = 10.0;
         assert_eq!(cfg.episode_end_window(), 90.0);
         cfg.complete_remaining = 45.0;
@@ -345,7 +392,12 @@ mod tests {
 
     #[test]
     fn epilogue_window_still_uses_the_ratio_fallback() {
-        let cfg = Config { complete_remaining: 5.0, complete_ratio: 0.97, skip_ranges: vec![], ..Config::default() };
+        let cfg = Config {
+            complete_remaining: 5.0,
+            complete_ratio: 0.97,
+            skip_ranges: vec![],
+            ..Config::default()
+        };
         assert_eq!(cfg.episode_end_window(), 5.0);
         assert!(cfg.completed(3500.0, 3600.0));
         assert!(!cfg.completed(100.0, 3600.0));
@@ -363,10 +415,22 @@ mod tests {
     fn skip_ranges_are_resolved_and_sorted() {
         let cfg = Config {
             skip_ranges: vec![
-                SkipSpec { start: Anchor::Secs(600.0), end: Anchor::Secs(660.0) },
-                SkipSpec { start: Anchor::Star, end: Anchor::Secs(90.0) },
-                SkipSpec { start: Anchor::Star, end: Anchor::Secs(0.0) }, // no-op, dropped
-                SkipSpec { start: Anchor::Secs(600.0), end: Anchor::Secs(500.0) }, // inverted, dropped
+                SkipSpec {
+                    start: Anchor::Secs(600.0),
+                    end: Anchor::Secs(660.0),
+                },
+                SkipSpec {
+                    start: Anchor::Star,
+                    end: Anchor::Secs(90.0),
+                },
+                SkipSpec {
+                    start: Anchor::Star,
+                    end: Anchor::Secs(0.0),
+                }, // no-op, dropped
+                SkipSpec {
+                    start: Anchor::Secs(600.0),
+                    end: Anchor::Secs(500.0),
+                }, // inverted, dropped
             ],
             ..Config::default()
         };
@@ -378,7 +442,10 @@ mod tests {
     #[test]
     fn negative_anchor_needs_a_known_length() {
         let cfg = Config {
-            skip_ranges: vec![SkipSpec { start: Anchor::Secs(-30.0), end: Anchor::Star }],
+            skip_ranges: vec![SkipSpec {
+                start: Anchor::Secs(-30.0),
+                end: Anchor::Star,
+            }],
             ..Config::default()
         };
         assert_eq!(cfg.resolve_ranges(1000.0), vec![(970.0, 1000.0)]);
@@ -404,8 +471,26 @@ mod tests {
 
     #[test]
     fn labels_match_the_original() {
-        assert_eq!(skip_label(&SkipSpec { start: Anchor::Star, end: Anchor::Secs(0.0) }), "start -> 0s");
-        assert_eq!(skip_label(&SkipSpec { start: Anchor::Star, end: Anchor::Secs(90.0) }), "start -> 90s");
-        assert_eq!(skip_label(&SkipSpec { start: Anchor::Secs(-30.0), end: Anchor::Star }), "end-30s -> end");
+        assert_eq!(
+            skip_label(&SkipSpec {
+                start: Anchor::Star,
+                end: Anchor::Secs(0.0)
+            }),
+            "start -> 0s"
+        );
+        assert_eq!(
+            skip_label(&SkipSpec {
+                start: Anchor::Star,
+                end: Anchor::Secs(90.0)
+            }),
+            "start -> 90s"
+        );
+        assert_eq!(
+            skip_label(&SkipSpec {
+                start: Anchor::Secs(-30.0),
+                end: Anchor::Star
+            }),
+            "end-30s -> end"
+        );
     }
 }

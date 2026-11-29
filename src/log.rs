@@ -22,7 +22,11 @@ pub struct Log {
 impl Log {
     pub fn new(root: &Path, enabled: bool, session: &str) -> Log {
         Log {
-            path: if enabled { Some(root.join("Watch.log")) } else { None },
+            path: if enabled {
+                Some(root.join("Watch.log"))
+            } else {
+                None
+            },
             prefix: session.chars().take(6).collect(),
             writes: Cell::new(0),
         }
@@ -30,7 +34,11 @@ impl Log {
 
     #[cfg(test)]
     pub fn disabled() -> Log {
-        Log { path: None, prefix: String::new(), writes: Cell::new(0) }
+        Log {
+            path: None,
+            prefix: String::new(),
+            writes: Cell::new(0),
+        }
     }
 
     pub fn info(&self, message: &str) {

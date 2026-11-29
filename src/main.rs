@@ -107,7 +107,9 @@ enum Action {
     Run(Args),
 }
 
-const COMMANDS: [&str; 9] = ["play", "status", "reset", "next", "prev", "start", "from", "order", "help"];
+const COMMANDS: [&str; 9] = [
+    "play", "status", "reset", "next", "prev", "start", "from", "order", "help",
+];
 
 fn parse_args() -> Result<Action, String> {
     let mut positional: Vec<String> = Vec::new();
@@ -135,7 +137,9 @@ fn parse_args() -> Result<Action, String> {
                 "folder" | "dir" | "d" => {
                     let value = match inline {
                         Some(value) => value,
-                        None => args.next().ok_or_else(|| "--folder needs a path".to_string())?,
+                        None => args
+                            .next()
+                            .ok_or_else(|| "--folder needs a path".to_string())?,
                     };
                     folder = Some(PathBuf::from(value));
                 }
@@ -206,7 +210,15 @@ fn parse_args() -> Result<Action, String> {
         return Err("Usage: watch from <number | SxxExx | filename>".to_string());
     }
 
-    Ok(Action::Run(Args { command, from, folder, recursive, fullscreen, force, headless }))
+    Ok(Action::Run(Args {
+        command,
+        from,
+        folder,
+        recursive,
+        fullscreen,
+        force,
+        headless,
+    }))
 }
 
 fn is_playback(command: &str) -> bool {
@@ -254,14 +266,19 @@ fn spawn_background() -> Result<(), String> {
                             .to_string(),
                     );
                 }
-                println!("  Running in the background (pid {}). This window can be closed.", child.id());
+                println!(
+                    "  Running in the background (pid {}). This window can be closed.",
+                    child.id()
+                );
                 println!("  Close VLC to end the session; progress is saved continuously.");
                 return Ok(());
             }
             Err(e) => last_error = e.to_string(),
         }
     }
-    Err(format!("could not start the background session: {last_error}"))
+    Err(format!(
+        "could not start the background session: {last_error}"
+    ))
 }
 
 fn looks_like_folder(value: &str) -> bool {
@@ -331,7 +348,10 @@ fn dispatch(args: &Args) -> Result<(), String> {
     }
     if args.command == "order" {
         let written = library::write_order(&root, &items)?;
-        println!("  Wrote {written} entries to {}", library::order_path(&root).display());
+        println!(
+            "  Wrote {written} entries to {}",
+            library::order_path(&root).display()
+        );
         return Ok(());
     }
 
@@ -367,7 +387,10 @@ struct Start {
 }
 
 fn saved_index(items: &[Item], state: &State) -> Option<usize> {
-    state.file.as_deref().and_then(|name| library::find_saved(items, name))
+    state
+        .file
+        .as_deref()
+        .and_then(|name| library::find_saved(items, name))
 }
 
 fn resolve_start(
@@ -380,32 +403,64 @@ fn resolve_start(
     if let Some(query) = from {
         let index = library::find_index(items, query)?
             .ok_or_else(|| format!("Nothing in this folder matches '{query}'."))?;
-        return Ok(Start { index, position: 0.0, finished: false });
+        return Ok(Start {
+            index,
+            position: 0.0,
+            finished: false,
+        });
     }
 
     let last = items.len() - 1;
     match mode {
         "next" => {
             let current = saved_index(items, state).unwrap_or(0);
-            Ok(Start { index: (current + 1).min(last), position: 0.0, finished: false })
+            Ok(Start {
+                index: (current + 1).min(last),
+                position: 0.0,
+                finished: false,
+            })
         }
         "prev" => {
             let current = saved_index(items, state).unwrap_or(0);
-            Ok(Start { index: current.saturating_sub(1), position: 0.0, finished: false })
+            Ok(Start {
+                index: current.saturating_sub(1),
+                position: 0.0,
+                finished: false,
+            })
         }
-        "start" => Ok(Start { index: 0, position: 0.0, finished: false }),
+        "start" => Ok(Start {
+            index: 0,
+            position: 0.0,
+            finished: false,
+        }),
         _ => {
             if let Some(current) = saved_index(items, state) {
                 if cfg.completed(state.position, state.length) {
                     if current < last {
-                        return Ok(Start { index: current + 1, position: 0.0, finished: false });
+                        return Ok(Start {
+                            index: current + 1,
+                            position: 0.0,
+                            finished: false,
+                        });
                     }
-                    return Ok(Start { index: current, position: 0.0, finished: true });
+                    return Ok(Start {
+                        index: current,
+                        position: 0.0,
+                        finished: true,
+                    });
                 }
                 let position = (state.position - cfg.resume_rewind).max(0.0);
-                return Ok(Start { index: current, position, finished: false });
+                return Ok(Start {
+                    index: current,
+                    position,
+                    finished: false,
+                });
             }
-            Ok(Start { index: 0, position: 0.0, finished: false })
+            Ok(Start {
+                index: 0,
+                position: 0.0,
+                finished: false,
+            })
         }
     }
 }
@@ -424,17 +479,27 @@ fn play(
 ) -> Result<(), String> {
     let log = Log::new(root, cfg.log, session_id);
 
-    if start.finished && start.index + 1 == items.len() && cfg.completed(state.position, state.length) {
+    if start.finished
+        && start.index + 1 == items.len()
+        && cfg.completed(state.position, state.length)
+    {
         if quiet() {
             log.info("nothing to play: every video in this folder is finished");
             return Ok(());
         }
         println!();
-        println!("  {}", paint(CYAN, "You have finished every video in this folder."));
+        println!(
+            "  {}",
+            paint(CYAN, "You have finished every video in this folder.")
+        );
         if !ask_yes_no("  Replay from the first one? [y/N]")? {
             return Ok(());
         }
-        start = Start { index: 0, position: 0.0, finished: false };
+        start = Start {
+            index: 0,
+            position: 0.0,
+            finished: false,
+        };
         state.file = Some(items[0].name.clone());
         state.position = 0.0;
         state.length = 0.0;
@@ -444,15 +509,31 @@ fn play(
     let lock = match lock::Lock::acquire(root, session_id, &log) {
         Ok(lock) => lock,
         Err(holder) => {
-            log.warn(&format!("another session holds this folder (pid {})", holder.pid));
+            log.warn(&format!(
+                "another session holds this folder (pid {})",
+                holder.pid
+            ));
             if quiet() {
                 return Ok(());
             }
             println!();
-            println!("  {}", paint(YELLOW, "Another watch session is already playing this folder."));
-            let since = if holder.acquired_at.is_empty() { "?" } else { holder.acquired_at.as_str() };
+            println!(
+                "  {}",
+                paint(
+                    YELLOW,
+                    "Another watch session is already playing this folder."
+                )
+            );
+            let since = if holder.acquired_at.is_empty() {
+                "?"
+            } else {
+                holder.acquired_at.as_str()
+            };
             println!("  Held by pid {} since {since}.", holder.pid);
-            println!("  Close that session first, or delete {} if it is gone.", lock::lock_path(root).display());
+            println!(
+                "  Close that session first, or delete {} if it is gone.",
+                lock::lock_path(root).display()
+            );
             return Ok(());
         }
     };
@@ -469,14 +550,23 @@ fn play(
             return Err(message);
         }
     };
-    let port = vlc::free_port().map_err(|e| format!("no free local port for VLC's status interface: {e}"))?;
+    let port = vlc::free_port()
+        .map_err(|e| format!("no free local port for VLC's status interface: {e}"))?;
     let password = win::random_password(16);
 
     if !quiet() {
         print_banner(root, items, &start, cfg);
     }
 
-    let mut child = match vlc::spawn(items, start.index, start.position, cfg, port, &password, &vlc_path) {
+    let mut child = match vlc::spawn(
+        items,
+        start.index,
+        start.position,
+        cfg,
+        port,
+        &password,
+        &vlc_path,
+    ) {
         Ok(child) => child,
         Err(e) => {
             let message = format!("could not start VLC: {e}");
@@ -573,11 +663,15 @@ fn play(
                         ranges = (state.length, cfg.resolve_ranges(state.length));
                     }
                     let play_time = state.position;
-                    let active = ranges.1.iter().copied().find(|(s, e)| play_time >= *s && play_time < *e);
+                    let active = ranges
+                        .1
+                        .iter()
+                        .copied()
+                        .find(|(s, e)| play_time >= *s && play_time < *e);
                     match active {
                         Some((_, end)) => {
-                            let cooldown =
-                                last_seek.map_or(true, |t| t.elapsed() > Duration::from_millis(1000));
+                            let cooldown = last_seek
+                                .map_or(true, |t| t.elapsed() > Duration::from_millis(1000));
                             if skipping != Some(end) || cooldown {
                                 let delta = ((end - play_time).ceil() as i64).max(1);
                                 let value = format!("+{delta}s");
@@ -636,7 +730,11 @@ fn play(
             last_save = Instant::now();
         }
 
-        let interval = if Instant::now() < fast_until { FAST_POLL_MS } else { SLOW_POLL_MS };
+        let interval = if Instant::now() < fast_until {
+            FAST_POLL_MS
+        } else {
+            SLOW_POLL_MS
+        };
         thread::sleep(Duration::from_millis(interval));
     }
 
@@ -792,28 +890,59 @@ fn print_banner(root: &Path, items: &[Item], start: &Start, cfg: &Config) {
     println!();
     println!("  {}", paint(CYAN, "WATCH"));
     println!("  {}", paint(DGRAY, &root.display().to_string()));
-    println!("  {}", paint(DGRAY, &format!("{} video(s)  ·  sort: {}", items.len(), cfg.sort)));
+    println!(
+        "  {}",
+        paint(
+            DGRAY,
+            &format!("{} video(s)  ·  sort: {}", items.len(), cfg.sort)
+        )
+    );
     println!();
-    println!("  Now   [{}/{}]  {}", start.index + 1, items.len(), paint(GREEN, &item.pretty));
+    println!(
+        "  Now   [{}/{}]  {}",
+        start.index + 1,
+        items.len(),
+        paint(GREEN, &item.pretty)
+    );
     println!("        {}", paint(GRAY, &item.name));
     if start.position >= 1.0 {
-        println!("  From  {}", paint(YELLOW, &util::format_ts(start.position)));
+        println!(
+            "  From  {}",
+            paint(YELLOW, &util::format_ts(start.position))
+        );
     } else {
         println!("  From  {}", paint(YELLOW, "start"));
     }
     if start.index + 1 < items.len() {
-        println!("  {}", paint(DGRAY, &format!("Next  {}", items[start.index + 1].pretty)));
+        println!(
+            "  {}",
+            paint(DGRAY, &format!("Next  {}", items[start.index + 1].pretty))
+        );
     }
     println!();
-    println!("  {}", paint(DGRAY, "VLC is the player. This window saves your place every few seconds."));
-    println!("  {}", paint(DGRAY, "Ctrl-C here saves and exits; VLC keeps playing."));
+    println!(
+        "  {}",
+        paint(
+            DGRAY,
+            "VLC is the player. This window saves your place every few seconds."
+        )
+    );
+    println!(
+        "  {}",
+        paint(DGRAY, "Ctrl-C here saves and exits; VLC keeps playing.")
+    );
     println!();
 }
 
 fn show_status(root: &Path, items: &[Item], state: &State, cfg: &Config) {
     println!();
     println!("  Library  {}", root.display());
-    println!("  Videos   {}   sort={}   recursive={}", items.len(), cfg.sort, cfg.recursive);
+    println!(
+        "  Videos   {}   sort={}   recursive={}",
+        items.len(),
+        cfg.sort,
+        cfg.recursive
+    );
     if !cfg.skip_ranges.is_empty() {
         let labels: Vec<String> = cfg.skip_ranges.iter().map(config::skip_label).collect();
         println!("  Skip    {}", labels.join(", "));
@@ -846,7 +975,13 @@ fn show_status(root: &Path, items: &[Item], state: &State, cfg: &Config) {
                 extra.push_str(&format!(" / {}", util::format_ts(state.length)));
             }
         }
-        let line = format!("  {mark} {:>3}. {:<8}  {}{}", i + 1, item.pretty, item.rel, extra);
+        let line = format!(
+            "  {mark} {:>3}. {:<8}  {}{}",
+            i + 1,
+            item.pretty,
+            item.rel,
+            extra
+        );
         if Some(i) == current {
             println!("{}", paint(GREEN, &line));
         } else if watched {
